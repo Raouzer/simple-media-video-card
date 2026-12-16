@@ -2,9 +2,6 @@
 
 A Home Assistant dashboard card that plays the videos of any Media folder as a playlist.
 
-![Card layout](images/card.svg)
-*Illustration of the layout (not a screenshot). The real card uses icon buttons.*
-
 ## Features
 - Works with Media sources that list videos (local folders, camera integrations)
 - Previous, next, play/pause, sound, full screen, loop (list, video, off)
