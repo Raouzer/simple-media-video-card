@@ -97,3 +97,5 @@ Every subfolder below the selected folder (for example `7 Days` or `November`) a
 
 ## Changelog
 See [CHANGELOG.md](CHANGELOG.md).
+
+Co-authored-by: Claude <noreply@anthropic.com>
