@@ -1,7 +1,14 @@
-/* simple-media-video-card v0.12 : lecture en boucle des vidéos d'un dossier Media */
+/* simple-media-video-card v0.18 : lecture en boucle des vidéos d'un dossier Media */
 
 // Traductions (clé = texte français). Anglais pour les autres langues.
 const TEXTES = {
+  '🐭 Proie': ['🐭 Prey', '🐭 Prooi', '🐭 Beute'],
+  'Vélo': ['Bicycle', 'Fiets', 'Fahrrad'],
+  'Chat': ['Cat', 'Kat', 'Katze'],
+  'Chien': ['Dog', 'Hond', 'Hund'],
+  'Visiteur': ['Visitor', 'Bezoeker', 'Besucher'],
+  'Visage': ['Face', 'Gezicht', 'Gesicht'],
+  'Précédent et Suivant toujours visibles': ['Always show Previous and Next', 'Vorige en Volgende altijd tonen', 'Zurück und Weiter immer anzeigen'],
   'Vidéos': ['Videos', 'Video’s', 'Videos'],
   'Précédent': ['Previous', 'Vorige', 'Zurück'],
   'Lecture ou pause': ['Play or pause', 'Afspelen of pauzeren', 'Wiedergabe oder Pause'],
@@ -18,7 +25,6 @@ const TEXTES = {
   'Boucle : non': ['Loop: off', 'Herhalen: uit', 'Wiederholen: aus'],
   'Actualiser': ['Refresh', 'Vernieuwen', 'Aktualisieren'],
   'Plein écran': ['Full screen', 'Volledig scherm', 'Vollbild'],
-  '🐭 Proie': ['🐭 Prey', '🐭 Prooi', '🐭 Beute'],
   'Personne': ['Person', 'Persoon', 'Person'],
   'Véhicule': ['Vehicle', 'Voertuig', 'Fahrzeug'],
   'Animal': ['Animal', 'Dier', 'Tier'],
@@ -114,6 +120,7 @@ const DEFAUTS = {
   tag_source: 'both',  // file | folder | both
   date_format: 'auto', // ex. YYYY-MM-DD_HH-mm-ss
   skip_folders: [],    // sous-dossiers ignorés si leur nom contient un de ces mots
+  nav_always: false,   // précédent et suivant restent visibles, semi-transparents
   tags: [],            // mots marqueurs, remplacent tag_regex s'ils sont remplis
   tag_icon: 'mdi:sort-bool-descending',
   show_title: true, show_date: true, show_time: true, show_filename: false, show_count: true,
@@ -121,9 +128,13 @@ const DEFAUTS = {
 };
 const echappe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const RACINE = 'media-source://';
+// Mots entiers seulement (« _ » et les chiffres séparent les mots), pluriel accepté
+const mot = (m) => new RegExp(`(?<![a-zà-ÿ])(?:${m})s?(?![a-zà-ÿ])`, 'i');
 const MARQUES = [
-  ['🐭 Proie', /_prey|🐭|\bprey\b|\bproie/i], ['Personne', /person/i], ['Véhicule', /vehicle|véhicule/i],
-  ['Animal', /animal/i], ['Colis', /package|colis/i],
+  ['🐭 Proie', mot('prey|proie|🐭')], ['Personne', mot('person|personne|people')],
+  ['Véhicule', mot('vehicle|véhicule|car|truck')], ['Vélo', mot('bicycle|bike|vélo')],
+  ['Animal', mot('animal|pet')], ['Chat', mot('cat|chat')], ['Chien', mot('dog|chien')],
+  ['Colis', mot('package|colis')], ['Visiteur', mot('visitor|visiteur')], ['Visage', mot('face|visage')],
 ];
 const FORMATS = ['YYYY-MM-DD_HH-mm-ss', 'YYYY-MM-DD HH:mm:ss', 'YYYYMMDD_HHmmss', 'YYYYMMDDHHmmss',
   'DD-MM-YYYY_HH-mm-ss', 'DD/MM/YYYY HH:mm:ss', 'MM/DD/YY HH:mm:ss', 'YYYY-MM-DD'];
@@ -250,18 +261,30 @@ class SimpleMediaVideoCard extends HTMLElement {
         .empty { position: absolute; inset: 0 0 90px; display: flex; align-items: center; justify-content: center;
           padding: 12px; text-align: center; font-size: clamp(16px, 4.5vw, 22px); font-weight: 600; pointer-events: none; }
         .empty[hidden] { display: none; }
+        .nav { position: absolute; inset: 0; pointer-events: none; }
+        .nav button { position: absolute; top: 50%; transform: translateY(-50%); width: 60px; height: 60px;
+          border-radius: 50%; background: #0007; pointer-events: auto; transition: opacity .25s;
+          --mdc-icon-size: 38px; }
+        .nav [data-a="prev"] { left: 10px; }
+        .nav [data-a="next"] { right: 10px; }
+        .nav [data-a="pause"] { left: 50%; transform: translate(-50%, -50%); }
+        .hide .nav button { opacity: 0; pointer-events: none; }
+        .hide.always [data-a="prev"], .hide.always [data-a="next"] { opacity: .5; pointer-events: auto; }
+        .empty:not([hidden]) ~ .nav { display: none; }
         [hidden] { display: none !important; }
       </style>
       <ha-card><div class="box">
         <video playsinline preload="metadata"></video>
         <div class="info"><span class="name" aria-live="polite"></span><span class="count"></span></div>
         <div class="empty" role="status" hidden></div>
+        <div class="nav">
+          ${btn('prev', 'skip-previous', tr('Précédent'))}
+          ${btn('pause', 'play', tr('Lecture ou pause'))}
+          ${btn('next', 'skip-next', tr('Suivant'))}
+        </div>
         <div class="controls">
           <input class="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
           <div class="bar">
-            ${btn('prev', 'skip-previous', tr('Précédent'))}
-            ${btn('pause', 'play', tr('Lecture ou pause'))}
-            ${btn('next', 'skip-next', tr('Suivant'))}
             ${btn('sound', 'volume-off', tr('Son'))}
             <select aria-label="${tr('Filtre')}">
               <option value="all">${tr('Toutes')}</option>
@@ -284,6 +307,7 @@ class SimpleMediaVideoCard extends HTMLElement {
     const seek = $('.seek');
     const icon = (a, name) => $(`[data-a="${a}"] ha-icon`).setAttribute('icon', `mdi:${name}`);
     this.video.muted = this.config.muted;
+    this.box.classList.toggle('always', Boolean(this.config.nav_always));
     this.setRatio(16 / 9);
 
     const select = $('select');
@@ -379,14 +403,15 @@ class SimpleMediaVideoCard extends HTMLElement {
         }
       } else if (child.media_class === 'video' || String(child.media_content_type).startsWith('video')) {
         // Une même vidéo peut être rangée dans plusieurs dossiers : une seule entrée
-        const v = out.get(child.media_content_id) || { item: child, dirs: new Set() };
+        const v = out.get(child.media_content_id) || { item: child, dirs: new Set(), subs: new Set() };
         path.forEach((d) => v.dirs.add(d));
+        path.slice(1).forEach((d) => v.subs.add(d));
         out.set(child.media_content_id, v);
       }
     }
   }
 
-  parse({ item, dirs }) {
+  parse({ item, dirs, subs }) {
     const id = item.media_content_id;
     const file = decodeURIComponent(id.split('/').pop());
     const d = lireDate([file, item.title], this.config);
@@ -397,8 +422,12 @@ class SimpleMediaVideoCard extends HTMLElement {
       ...MARQUES.filter(([, re]) => re.test(text)).map(([nom]) => nom),
       ...(this.config.tags || []).filter((t) => text.toLowerCase().includes(t.toLowerCase())),
     ];
+    if (this.mode === 'manual') {
+      marks = (this.config.tags || []).filter((t) => text.toLowerCase().includes(t.toLowerCase()));
+    }
     const tag = this.mode === 'manual' ? this.tagRe.test(text) : marks.length > 0;
-    return { id, title: item.title, date: d?.date || '', timed: Boolean(d?.timed), tag, marks };
+    const folders = this.mode !== 'none' && src !== 'file' ? [...subs] : [];
+    return { folders, id, title: item.title, date: d?.date || '', timed: Boolean(d?.timed), tag, marks };
   }
 
   async load() {
@@ -440,8 +469,20 @@ class SimpleMediaVideoCard extends HTMLElement {
     // Les choix de marquage n'existent que si une vidéo est marquée
     // (le filtre déjà actif reste proposé, pour pouvoir le comprendre et le quitter)
     const marked = this.all.some((v) => v.tag);
-    const options = [['all', tr('Toutes')], ['tag', this.tagLabel], ['no_tag', tr('Sans marque')]]
-      .filter(([value]) => value === 'all' || (usable && (marked || value === this.filter)));
+    const presentes = [...new Set(this.all.flatMap((v) => v.marks))];
+    if (this.filter.startsWith('m:') && !presentes.includes(this.filter.slice(2))) presentes.push(this.filter.slice(2));
+    const options = [['all', tr('Toutes')]];
+    if (usable) {
+      presentes.forEach((m) => options.push([`m:${m}`,
+        presentes.length === 1 && this.config.tag_label ? this.config.tag_label : tr(m)]));
+      // Choix global : filtre au démarrage, ou ancienne règle sans mots séparés
+      if (this.filter === 'tag' || (marked && !presentes.length)) options.push(['tag', this.tagLabel]);
+      if (marked || this.filter === 'no_tag') options.push(['no_tag', tr('Sans marque')]);
+    }
+    const dossiers = new Set(this.all.flatMap((v) => v.folders));
+    if (this.filter.startsWith('d:')) dossiers.add(this.filter.slice(2));
+    [...dossiers].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      .forEach((d) => options.push([`d:${d}`, `📁 ${d.split(' > ').pop()}`]));
     select.replaceChildren(...options.map(([value, label]) => new Option(label, value)));
     select.value = usable ? this.filter : 'all';
     select.hidden = !usable || !this.config.buttons.includes('filter');
@@ -449,7 +490,9 @@ class SimpleMediaVideoCard extends HTMLElement {
     if (!usable) { this.filter = 'all'; select.value = 'all'; this.tagFirst = false; }
     const dir = this.config.sort === 'oldest' ? 1 : -1;
     this.list = this.all
-      .filter((v) => this.filter === 'all' || (this.filter === 'tag') === v.tag)
+      .filter((v) => this.filter === 'all' || (this.filter.startsWith('m:')
+        ? v.marks.includes(this.filter.slice(2)) : this.filter.startsWith('d:')
+        ? v.folders.includes(this.filter.slice(2)) : (this.filter === 'tag') === v.tag))
       .sort((a, b) =>
         (this.tagFirst ? b.tag - a.tag : 0) ||
         dir * (a.date.localeCompare(b.date) || a.title.localeCompare(b.title, undefined, { numeric: true })))
@@ -470,7 +513,7 @@ class SimpleMediaVideoCard extends HTMLElement {
       this.video.load();
       this.nameEl.textContent = '';
       this.countEl.textContent = '';
-      const filtre = { all: tr('Toutes'), tag: this.tagLabel, no_tag: tr('Sans marque') }[this.filter];
+      const filtre = { all: tr('Toutes'), tag: this.tagLabel, no_tag: tr('Sans marque') }[this.filter] || (this.filter.startsWith('m:') ? tr(this.filter.slice(2)) : this.filter.slice(2).split(' > ').pop());
       this.emptyEl.textContent =
         tr('Il n’y a aucune vidéo dans le dossier « {d} » pour le filtre « {f} ».', { d: this.folderName, f: filtre });
       this.emptyEl.hidden = false;
@@ -542,7 +585,7 @@ class SimpleMediaVideoCardEditor extends HTMLElement {
     const old = this.config.tag_regex;
     if (old !== undefined) {
       delete this.config.tag_regex;
-      if (old && old !== '_prey|🐭' && !this.config.tags?.length) this.config.tags = old.split('|');
+      if (old && !this.config.tags?.length) this.config.tags = old.split('|');
       const cleaned = { ...this.config };
       setTimeout(() => this.dispatchEvent(new CustomEvent('config-changed',
         { detail: { config: cleaned }, bubbles: true, composed: true })));
@@ -679,6 +722,7 @@ class SimpleMediaVideoCardEditor extends HTMLElement {
       ]),
       section('Boutons', [
         champ('controls_hide', 'Effacer après X secondes (0 = toujours affichés)', nombre(0, 60)),
+        bool('nav_always', 'Précédent et Suivant toujours visibles'),
         champ('buttons', 'Boutons visibles', { select: { multiple: true, mode: 'list', options: choix({
           prev: 'Précédent', pause: 'Lecture / pause', next: 'Suivant', sound: 'Son', filter: 'Filtre',
           tag: 'Double tri', loop: 'Boucle', reload: 'Actualiser', full: 'Plein écran' }) } }),
