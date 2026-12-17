@@ -136,3 +136,6 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 See [LICENSE](LICENSE).
+
+## Credits
+This card was developed with the help of [Claude](https://claude.ai), an AI assistant made by Anthropic, and tested on a real Home Assistant installation by its author.
