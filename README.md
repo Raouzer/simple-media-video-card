@@ -2,8 +2,8 @@
 
 A Home Assistant dashboard card that plays the videos of any Media folder as a playlist.
 
-![Card layout](images/card.svg)
-*Illustration of the layout (not a screenshot). The real card uses icon buttons.*
+![Card and visual editor](images/card.png)
+*The visual editor with a live preview of the card.*
 
 ## Features
 - Works with Media sources that list videos (local folders, camera integrations)
@@ -94,3 +94,6 @@ Every subfolder below the selected folder (for example `7 Days` or `November`) a
 - Very large folders are slow: Home Assistant returns a folder in one response.
 - The card explores at most 80 folders per refresh.
 - On iPhone, full screen uses the native player.
+
+## Changelog
+See [CHANGELOG.md](CHANGELOG.md).
