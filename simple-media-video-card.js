@@ -1,6 +1,6 @@
-/* simple-media-video-card v0.18 : lecture en boucle des vidéos d'un dossier Media */
+/* simple-media-video-card v1.0.0 : plays the videos of a Media folder in a loop */
 
-// Traductions (clé = texte français). Anglais pour les autres langues.
+// Translations (key = French text). English is used for other languages.
 const TEXTES = {
   '🐭 Proie': ['🐭 Prey', '🐭 Prooi', '🐭 Beute'],
   'Vélo': ['Bicycle', 'Fiets', 'Fahrrad'],
@@ -98,37 +98,36 @@ function tr(texte, vars = {}) {
 }
 
 const DEFAUTS = {
-  folder: '',          // choisi par l'utilisateur
+  folder: '',          // chosen by the user
   title: '',
-  // Groupes : année, mois, jour, heure, minute, seconde (heure facultative)
+  // Groups: year, month, day, hour, minute, second (time is optional)
   date_regex: '(\\d{4})-?(\\d{2})-?(\\d{2})(?:[ _T-]*(\\d{2})[-:h]?(\\d{2})[-:]?(\\d{2})?)?',
-  tag_regex: '',
   tag_label: '',
-  fit: 'width',        // width : pleine largeur | height : vidéo entière à l'écran
+  fit: 'width',        // width: full card width | height: whole video fits the screen
   sort: 'newest',      // newest | oldest
-  tag_first: false,    // double tri : marquées d'abord, puis par date
+  tag_first: false,    // two-level sort: marked first, then by date
   filter: 'all',       // all | tag | no_tag
   loop: 'list',        // list | one | off
   autoplay: true,
   muted: true,
-  depth: 3,            // niveaux de sous-dossiers explorés
+  depth: 3,            // subfolder levels explored
   max_items: 200,
   refresh: 300,        // secondes, 0 = jamais
-  controls_hide: 3,    // secondes avant effacement des boutons, 0 = toujours affichés
-  entity: '',          // entité dont le changement recharge la liste
-  tag_mode: '',        // auto | manual | none (vide = déduit de la configuration)
+  controls_hide: 3,    // seconds before the buttons hide, 0 = always shown
+  entity: '',          // entity whose change reloads the list
+  tag_mode: '',        // auto | manual | none (empty = deduced from the configuration)
   tag_source: 'both',  // file | folder | both
   date_format: 'auto', // ex. YYYY-MM-DD_HH-mm-ss
-  skip_folders: [],    // sous-dossiers ignorés si leur nom contient un de ces mots
-  nav_always: false,   // précédent et suivant restent visibles, semi-transparents
-  tags: [],            // mots marqueurs, remplacent tag_regex s'ils sont remplis
+  skip_folders: [],    // subfolders skipped if their name contains one of these words
+  nav_always: false,   // Previous and Next stay visible, semi-transparent
+  tags: [],            // words that mark a video
   tag_icon: 'mdi:sort-bool-descending',
   show_title: true, show_date: true, show_time: true, show_filename: false, show_count: true,
   buttons: ['prev', 'pause', 'next', 'sound', 'filter', 'tag', 'loop', 'reload', 'full'],
 };
 const echappe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const RACINE = 'media-source://';
-// Mots entiers seulement (« _ » et les chiffres séparent les mots), pluriel accepté
+// Whole words only ("_" and digits separate words), plural accepted
 const mot = (m) => new RegExp(`(?<![a-zà-ÿ])(?:${m})s?(?![a-zà-ÿ])`, 'i');
 const MARQUES = [
   ['🐭 Proie', mot('prey|proie|🐭')], ['Personne', mot('person|personne|people')],
@@ -138,10 +137,9 @@ const MARQUES = [
 ];
 const FORMATS = ['YYYY-MM-DD_HH-mm-ss', 'YYYY-MM-DD HH:mm:ss', 'YYYYMMDD_HHmmss', 'YYYYMMDDHHmmss',
   'DD-MM-YYYY_HH-mm-ss', 'DD/MM/YYYY HH:mm:ss', 'MM/DD/YY HH:mm:ss', 'YYYY-MM-DD'];
-const modeMarque = (c) => c.tag_mode ||
-  (c.tags?.length || (c.tag_regex && c.tag_regex !== DEFAUTS.tag_regex) ? 'manual' : 'auto');
+const modeMarque = (c) => c.tag_mode || (c.tags?.length ? 'manual' : 'auto');
 
-// Rend une date AAAAMMJJhhmmss à partir du nom du fichier ou du titre
+// Returns a YYYYMMDDhhmmss date read from the file name or the title
 function lireDate(textes, c) {
   const motifs = [];
   if (c.date_format && c.date_format !== 'auto') {
@@ -175,12 +173,10 @@ class SimpleMediaVideoCard extends HTMLElement {
   setConfig(config) {
     this.raw = config;
     this.config = { ...DEFAUTS, ...config };
-    this.dateRe = new RegExp(this.config.date_regex);
     const tags = this.config.tags || [];
     this.mode = modeMarque(this.config);
-    // En manuel, une liste vide signifie aucune marque
-    this.hasRule = tags.length > 0 || this.config.tag_regex !== DEFAUTS.tag_regex;
-    this.tagRe = new RegExp(!this.hasRule ? '(?!)' : tags.length ? tags.map(echappe).join('|') : this.config.tag_regex, 'i');
+    // In manual mode, an empty list means no marks
+    this.tagRe = new RegExp(tags.length ? tags.map(echappe).join('|') : '(?!)', 'i');
     this.loading = false;
     this.again = false;
     this.entityKey = undefined;
@@ -204,7 +200,7 @@ class SimpleMediaVideoCard extends HTMLElement {
     this._hass = hass;
     const avant = LANGUE;
     choisirLangue(hass);
-    // La carte est reconstruite si la langue diffère de celle utilisée
+    // The card is rebuilt if the language differs from the one in use
     if (this.config && this.lang !== LANGUE) {
       const loaded = this.loaded;
       this.lang = LANGUE;
@@ -317,7 +313,7 @@ class SimpleMediaVideoCard extends HTMLElement {
     }
     icon('tag', this.config.tag_icon.replace('mdi:', ''));
     this.countEl.hidden = !this.config.show_count;
-    // Sans marquage, ni liste ni double tri
+    // Without marking, no filter list and no two-level sort
     if (this.mode === 'none') { select.hidden = true; this.tagBtn.hidden = true; }
     select.value = this.filter;
     select.onchange = () => { this.filter = select.value; this.apply(); };
@@ -338,7 +334,7 @@ class SimpleMediaVideoCard extends HTMLElement {
     };
     root.querySelectorAll('button').forEach((b) => { b.onclick = actions[b.dataset.a]; });
 
-    // Les boutons s'effacent après 3 s de lecture, un toucher les ramène
+    // The buttons hide after a few seconds of playback, a touch brings them back
     const show = () => {
       this.box.classList.remove('hide');
       clearTimeout(this.hideTimer);
@@ -355,7 +351,7 @@ class SimpleMediaVideoCard extends HTMLElement {
     this.video.onpause = () => { icon('pause', 'play'); this.box.classList.remove('hide'); };
     this.video.onvolumechange = () => icon('sound', this.video.muted ? 'volume-off' : 'volume-high');
     this.video.onloadedmetadata = () => {
-      // La carte prend le format de la vidéo, donc sans bandes noires
+      // The card takes the video's aspect ratio, so there are no black bars
       if (this.video.videoWidth) this.setRatio(this.video.videoWidth / this.video.videoHeight);
       seek.value = 0;
     };
@@ -373,7 +369,7 @@ class SimpleMediaVideoCard extends HTMLElement {
     this.video.onplaying = () => { this.errors = 0; };
     this.video.onerror = () => {
       this.nameEl.textContent = tr('Lecture impossible (format non pris en charge ou lien expiré)');
-      // Passe à la suivante, sans tourner sans fin si tout échoue
+      // Moves to the next video, without looping forever if everything fails
       if (++this.errors < Math.min(this.list.length, 5)) setTimeout(() => this.step(1), 2000);
     };
     this.labels();
@@ -392,7 +388,7 @@ class SimpleMediaVideoCard extends HTMLElement {
   }
 
   async browse(id, depth, out, dirs = []) {
-    if (++this.calls > 80) return; // évite de surcharger Home Assistant
+    if (++this.calls > 80) return; // avoids overloading Home Assistant
     const node = await this._hass.callWS({ type: 'media_source/browse_media', media_content_id: id });
     if (id === this.config.folder) this.folderName = node.title;
     const path = [...dirs, node.title];
@@ -402,7 +398,7 @@ class SimpleMediaVideoCard extends HTMLElement {
           await this.browse(child.media_content_id, depth - 1, out, path);
         }
       } else if (child.media_class === 'video' || String(child.media_content_type).startsWith('video')) {
-        // Une même vidéo peut être rangée dans plusieurs dossiers : une seule entrée
+        // The same video can sit in several folders: keep a single entry
         const v = out.get(child.media_content_id) || { item: child, dirs: new Set(), subs: new Set() };
         path.forEach((d) => v.dirs.add(d));
         path.slice(1).forEach((d) => v.subs.add(d));
@@ -447,7 +443,7 @@ class SimpleMediaVideoCard extends HTMLElement {
       const out = new Map();
       this.calls = 0;
       await this.browse(this.config.folder, this.config.depth, out);
-      if (gen !== this.gen) return; // configuration modifiée entre-temps
+      if (gen !== this.gen) return; // configuration changed in the meantime
       this.all = [...out.values()].map((v) => this.parse(v));
       this.apply(true);
     } catch (e) {
@@ -466,8 +462,8 @@ class SimpleMediaVideoCard extends HTMLElement {
     const noms = [...new Set([...(this.config.tags || []), ...this.all.flatMap((v) => v.marks)])];
     this.tagLabel = this.config.tag_label || noms.map((n) => tr(n)).join(' / ') || tr('Marquées');
     const select = this.shadowRoot.querySelector('select');
-    // Les choix de marquage n'existent que si une vidéo est marquée
-    // (le filtre déjà actif reste proposé, pour pouvoir le comprendre et le quitter)
+    // Marking choices exist only if a video is marked
+    // (the active filter stays listed, so it can be understood and left)
     const marked = this.all.some((v) => v.tag);
     const presentes = [...new Set(this.all.flatMap((v) => v.marks))];
     if (this.filter.startsWith('m:') && !presentes.includes(this.filter.slice(2))) presentes.push(this.filter.slice(2));
@@ -475,8 +471,8 @@ class SimpleMediaVideoCard extends HTMLElement {
     if (usable) {
       presentes.forEach((m) => options.push([`m:${m}`,
         presentes.length === 1 && this.config.tag_label ? this.config.tag_label : tr(m)]));
-      // Choix global : filtre au démarrage, ou ancienne règle sans mots séparés
-      if (this.filter === 'tag' || (marked && !presentes.length)) options.push(['tag', this.tagLabel]);
+      // Global choice, kept only when it is the filter set at start
+      if (this.filter === 'tag') options.push(['tag', this.tagLabel]);
       if (marked || this.filter === 'no_tag') options.push(['no_tag', tr('Sans marque')]);
     }
     const dossiers = new Set(this.all.flatMap((v) => v.folders));
@@ -500,7 +496,7 @@ class SimpleMediaVideoCard extends HTMLElement {
     this.labels();
     const found = keep ? this.list.findIndex((v) => v.id === currentId) : -1;
     if (found >= 0) {
-      this.index = found;      // la lecture en cours n'est pas interrompue
+      this.index = found;      // the current playback is not interrupted
       this.header();
       return;
     }
@@ -551,12 +547,12 @@ class SimpleMediaVideoCard extends HTMLElement {
     const seq = ++this.seq;
     this.header();
     try {
-      // URL signée demandée juste avant la lecture, car elle expire
+      // Signed URL requested just before playback, because it expires
       const { url } = await this._hass.callWS({
         type: 'media_source/resolve_media',
         media_content_id: this.list[this.index].id,
       });
-      if (seq !== this.seq) return; // un autre clic est passé entre-temps
+      if (seq !== this.seq) return; // another click happened in the meantime
       this.video.src = url;
       if (start) await this.video.play().catch(() => {});
     } catch (e) {
@@ -581,15 +577,6 @@ const section = (title, schema) => ({ type: 'expandable', name: '', flatten: tru
 class SimpleMediaVideoCardEditor extends HTMLElement {
   setConfig(config) {
     this.config = { ...config };
-    // Ancienne option tag_regex : convertie en marques que l'on peut retirer
-    const old = this.config.tag_regex;
-    if (old !== undefined) {
-      delete this.config.tag_regex;
-      if (old && !this.config.tags?.length) this.config.tags = old.split('|');
-      const cleaned = { ...this.config };
-      setTimeout(() => this.dispatchEvent(new CustomEvent('config-changed',
-        { detail: { config: cleaned }, bubbles: true, composed: true })));
-    }
     this.render();
   }
 
@@ -603,7 +590,7 @@ class SimpleMediaVideoCardEditor extends HTMLElement {
     return this._hass.callWS({ type: 'media_source/browse_media', media_content_id: id });
   }
 
-  // Parcours niveau par niveau, quelle que soit la profondeur
+  // Browses one level at a time, whatever the depth
   async openFolder(id) {
     this.opened = id;
     this.parents = this.parents || {};
@@ -624,7 +611,7 @@ class SimpleMediaVideoCardEditor extends HTMLElement {
     this.render();
   }
 
-  // Propose les mots des noms de fichiers et les noms de sous-dossiers
+  // Suggests the words found in file names and the subfolder names
   async scanTags(folder) {
     this.scanned = folder;
     this.sample = null;
@@ -746,5 +733,5 @@ window.customCards.push({
   description: 'Plays the videos of a media folder in a loop',
 });
 
-// Ancien nom, pour que les tableaux de bord existants continuent de fonctionner
+// Former name, so that existing dashboards keep working
 customElements.define('media-loop-card', class extends SimpleMediaVideoCard {});
