@@ -13,7 +13,7 @@ A Home Assistant dashboard card that plays the videos of any **Media** folder as
 - Date and time read from file names or titles, with automatic detection or a chosen format
 - Marking by words found in file or folder names, with filter and two-level sort
 - One filter entry per mark and per subfolder (for example `Last 7 Days`)
-- Refresh on a timer, or as soon as an entity changes
+- Refresh on a timer, or as soon as one of several entities changes, with a small indicator while it runs
 - Visual editor, in English, French, Dutch and German (the language of your Home Assistant profile)
 
 ## Installation
@@ -31,7 +31,7 @@ A Home Assistant dashboard card that plays the videos of any **Media** folder as
 After updating the file, change the resource URL (for example `?v=2`) to bypass the browser cache.
 
 ## Configuration
-Everything can be set in the visual editor. The card starts empty: choose a folder first. The same settings are available in YAML.
+Everything can be set in the visual editor. To choose the folder, use the folder tree in the **Source** section of the editor: click the small arrow to unfold a folder, click its name to choose it. The card starts empty: choose a folder first. The same settings are available in YAML.
 
 ### Examples
 Local camera recordings:
@@ -49,7 +49,8 @@ tag_mode: manual
 tags: [person]
 tag_label: Person
 tag_first: true
-entity: sensor.my_last_video
+entities:
+  - sensor.my_last_video
 controls_hide: 0
 ```
 Buttons always visible on a tablet, video fitted to the screen height:
@@ -72,9 +73,13 @@ fit: height
 | `loop` | `list` | `list`, `one` or `off` |
 | `autoplay` / `muted` | `true` | Start behaviour |
 | `refresh` | `300` | Refresh interval in seconds, `0` to disable |
-| `entity` | empty | Reload the list when this entity changes |
+| `refresh_latest` | `false` | On each refresh, jump to the most recent video (unless it is already playing). With a `refresh` timer this also pulls you back while you browse older videos: use `refresh: 0` and `entities` instead |
+| `entities` | `[]` | Reload the list when any of these entities changes (several changes at once reload only once) |
+| `entity` | empty | Same, for a single entity (still supported; the editor moves it into `entities`) |
 | `tag_mode` | `auto` | `auto` (see below), `manual` or `none` |
 | `tags` | `[]` | Words that mark a video (see below) |
+| `ignore_words` | `[]` | Words removed from file, title and folder names before detecting marks, for example the name of a camera |
+| `marks_off` | `[]` | Automatic marks to disable: `prey`, `person`, `vehicle`, `bicycle`, `animal`, `cat`, `dog`, `package`, `visitor`, `face` |
 | `tag_source` | `both` | Search marks in `file` names, `folder` names or `both` |
 | `tag_label` / `tag_icon` | automatic | Label of the mark filter and icon of the sort button |
 | `filter` | `all` | Filter at start: `all`, `tag` or `no_tag` |
@@ -87,6 +92,8 @@ fit: height
 | `buttons` | all | `prev, pause, next, sound, filter, tag, loop, reload, full` |
 | `show_title`, `show_date`, `show_time`, `show_count` | `true` | Header content |
 | `show_filename` | `false` | Show the media title |
+| `show_mark_icon` | `true` | Show the icon of the detected type under the counter |
+| `show_refresh` | `true` | Show a small spinning icon next to the counter while the list refreshes |
 
 ## Dates
 By default the date is detected in the file name or title, for example `2026-12-02_06-37-12`, `20261202_063712`, `02-12-2026 06:37:12` or `12/02/26 06:37:12`. A date such as `02/12/2026` is read month first: choose a format like `DD/MM/YYYY HH:mm:ss` if the day comes first. In the editor, an example taken from your folder shows how the date is understood.
@@ -100,18 +107,22 @@ By default the date is detected in the file name or title, for example `2026-12-
 
 With `tag_mode: auto`, these whole words are searched in file names, titles and folder names (case is ignored, plurals are accepted):
 
-| Mark | Words |
-|---|---|
-| Prey | `prey`, `proie`, 🐭 |
-| Person | `person`, `personne`, `people` |
-| Vehicle | `vehicle`, `véhicule`, `car`, `truck` |
-| Bicycle | `bicycle`, `bike`, `vélo` |
-| Animal | `animal`, `pet` |
-| Cat | `cat`, `chat` |
-| Dog | `dog`, `chien` |
-| Package | `package`, `colis` |
-| Visitor | `visitor`, `visiteur` |
-| Face | `face`, `visage` |
+| Mark | Words | Icon |
+|---|---|---|
+| Prey | `prey`, `proie`, 🐭 | `mdi:rodent` |
+| Person | `person`, `personne`, `people` | `mdi:account` |
+| Vehicle | `vehicle`, `véhicule`, `car`, `truck` | `mdi:car` |
+| Bicycle | `bicycle`, `bike`, `vélo` | `mdi:bicycle` |
+| Animal | `animal`, `pet` | `mdi:paw` |
+| Cat | `cat`, `chat` | `mdi:cat` |
+| Dog | `dog`, `chien` | `mdi:dog` |
+| Package | `package`, `colis` | `mdi:package-variant-closed` |
+| Visitor | `visitor`, `visiteur` | `mdi:doorbell` |
+| Face | `face`, `visage` | `mdi:face-recognition` |
+
+**Camera or folder names can trigger marks.** The words are also searched in the folder names of the path, so a camera named `Package box` marks all its videos as *Package*. Add the name to `ignore_words` (for example `ignore_words: [Package box]`), or turn the mark off with `marks_off: [package]`. A real package detection is still found if the name of the event contains the word elsewhere.
+
+The icon of each detected type is shown in the top right corner, under the counter, one per mark (turn it off with `show_mark_icon: false`). A video marked with your own words shows a generic tag icon.
 
 Each mark found gets its own entry in the filter list, followed by **Unmarked**. The list only offers marks that exist in the loaded videos. In the editor, **Marking → Words to mark** suggests the words found in your file names and subfolders.
 
