@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" font-family="Arial, sans-serif" fill="#fff">
-<rect width="800" height="450" rx="14" fill="#1f2d3a"/>
-<path d="M0 340 Q200 270 420 330 T800 300 V450 H0Z" fill="#2f4a3c"/>
-<rect width="800" height="60" rx="14" fill="#000" opacity=".55"/>
-<text x="20" y="37" font-size="20">Garden · Wed, Dec 16 · 06:37</text><text x="725" y="37" font-size="20">3 / 25</text>
-<rect y="340" width="800" height="110" fill="#000" opacity=".6"/>
-<rect x="20" y="362" width="760" height="6" rx="3" fill="#667"/><rect x="20" y="362" width="300" height="6" rx="3" fill="#03a9f4"/>
-<g font-size="17" text-anchor="middle"><text x="70" y="415">Previous</text><text x="160" y="415">Pause</text><text x="240" y="415">Next</text><text x="320" y="415">Sound</text><text x="410" y="415">All ▾</text><text x="505" y="415">Sort</text><text x="575" y="415">Loop</text><text x="650" y="415">Refresh</text><text x="740" y="415">Full</text></g>
-</svg>
