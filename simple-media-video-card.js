@@ -1,7 +1,11 @@
-/* simple-media-video-card v1.1.0 : plays the videos of a Media folder in a loop */
+/* simple-media-video-card v1.2.0 : plays the videos of a Media folder in a loop */
 
 // Translations (key = French text). English is used for other languages.
 const TEXTES = {
+  'Personnaliser l’icône de…': ['Customise the icon of…', 'Icoon aanpassen van…', 'Symbol anpassen für…'],
+  'Ajouter': ['Add', 'Toevoegen', 'Hinzufügen'],
+  'Vide = icône par défaut. Videz le champ pour retirer la marque de la liste.': ['Empty = default icon. Clear the field to remove the mark from the list.', 'Leeg = standaardicoon. Maak het veld leeg om de markering uit de lijst te halen.', 'Leer = Standardsymbol. Feld leeren, um die Markierung aus der Liste zu entfernen.'],
+  'Icônes de détection': ['Detection icons', 'Detectie-iconen', 'Erkennungssymbole'],
   'Parcourir les dossiers': ['Browse folders', 'Mappen doorzoeken', 'Ordner durchsuchen'],
   'Adresse du dossier (avancé)': ['Folder address (advanced)', 'Mapadres (geavanceerd)', 'Ordneradresse (erweitert)'],
   'Dossier choisi : {d}': ['Chosen folder: {d}', 'Gekozen map: {d}', 'Gewählter Ordner: {d}'],
@@ -74,9 +78,6 @@ const TEXTES = {
   'Afficher l’heure': ['Show time', 'Tijd tonen', 'Uhrzeit anzeigen'],
   'Afficher le nom du fichier': ['Show file name', 'Bestandsnaam tonen', 'Dateinamen anzeigen'],
   'Afficher le compteur': ['Show counter', 'Teller tonen', 'Zähler anzeigen'],
-  'Adapter la vidéo': ['Fit video', 'Video aanpassen', 'Video anpassen'],
-  'À la largeur de la carte': ['To the card width', 'Aan de kaartbreedte', 'An die Kartenbreite'],
-  'À la hauteur de l’écran': ['To the screen height', 'Aan de schermhoogte', 'An die Bildschirmhöhe'],
   'Effacer après X secondes (0 = toujours affichés)': ['Hide after X seconds (0 = always shown)', 'Verbergen na X seconden (0 = altijd tonen)', 'Nach X Sekunden ausblenden (0 = immer sichtbar)'],
   'Boutons visibles': ['Visible buttons', 'Zichtbare knoppen', 'Sichtbare Schaltflächen'],
   'Lecture / pause': ['Play / pause', 'Afspelen / pauze', 'Wiedergabe / Pause'],
@@ -109,7 +110,6 @@ const DEFAUTS = {
   // Groups: year, month, day, hour, minute, second (time is optional)
   date_regex: '(\\d{4})-?(\\d{2})-?(\\d{2})(?:[ _T-]*(\\d{2})[-:h]?(\\d{2})[-:]?(\\d{2})?)?',
   tag_label: '',
-  fit: 'width',        // width: full card width | height: whole video fits the screen
   sort: 'newest',      // newest | oldest
   tag_first: false,    // two-level sort: marked first, then by date
   filter: 'all',       // all | tag | no_tag
@@ -130,6 +130,7 @@ const DEFAUTS = {
   ignore_words: [],    // words removed from names before detecting marks (e.g. a camera name)
   marks_off: [],       // automatic marks to disable: prey, person, vehicle, bicycle, animal, cat, dog, package, visitor, face
   show_mark_icon: true, // icon of the detected type, under the counter
+  mark_icons: {},      // own icon per mark: automatic id (prey, person…) or manual word -> mdi:icon-name
   show_refresh: true,  // small spinner while the list is being refreshed
   nav_always: false,   // Previous and Next stay visible, semi-transparent
   tags: [],            // words that mark a video
@@ -180,6 +181,8 @@ const ignore = (titre, c) => (c.skip_folders || []).some((m) => titre.toLowerCas
 // Icon of each automatic mark; any other (manual) mark gets a generic tag
 const ICONES = { '🐭 Proie': 'rodent', Personne: 'account', Véhicule: 'car', Vélo: 'bicycle', Animal: 'paw',
   Chat: 'cat', Chien: 'dog', Colis: 'package-variant-closed', Visiteur: 'doorbell', Visage: 'face-recognition' };
+const IDENT = Object.fromEntries(MARQUES.map(([nom, , ident]) => [nom, ident]));
+const mdi = (i) => (String(i).includes(':') ? String(i) : `mdi:${i}`);
 const BOUCLES = { list: 'Boucle : liste', one: 'Boucle : vidéo', off: 'Boucle : non' };
 
 class SimpleMediaVideoCard extends HTMLElement {
@@ -254,8 +257,12 @@ class SimpleMediaVideoCard extends HTMLElement {
     this.video?.pause();
   }
 
+  // Config proposed by the "By card" picker; without a folder the card shows a placeholder preview
+  static getStubConfig() { return {}; }
+
   getCardSize() { return 8; }
-  getGridOptions() { return { columns: 'full' }; }
+  // Sections view: default size and limits of the columns / rows selector
+  getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 6, min_rows: 3 }; }
 
   build() {
     const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
@@ -263,9 +270,12 @@ class SimpleMediaVideoCard extends HTMLElement {
       `<button data-a="${a}" title="${label}" aria-label="${label}"><ha-icon icon="mdi:${icon}"></ha-icon></button>`;
     root.innerHTML = `
       <style>
-        :host { display: block; }
-        ha-card { overflow: hidden; }
-        .box { position: relative; margin: 0 auto; background: #000; color: #fff; aspect-ratio: 16/9; }
+        :host { display: block; height: 100%; }
+        ha-card { overflow: hidden; height: 100%; }
+        /* Height 100% only counts when the layout gives the card a fixed height (sections view, rows set);
+           otherwise the height follows the video ratio */
+        .box { position: relative; margin: 0 auto; background: #000; color: #fff; aspect-ratio: 16/9; width: 100%; height: 100%;
+          container-type: size; }
         video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
         .info, .controls { position: absolute; left: 0; right: 0; padding: 8px 10px; }
         .info { top: 0; display: flex; gap: 8px; background: linear-gradient(#000b, transparent);
@@ -290,7 +300,9 @@ class SimpleMediaVideoCard extends HTMLElement {
         .mark { --mdc-icon-size: 22px; width: 32px; height: 32px; border-radius: 50%; background: #0007;
           display: flex; align-items: center; justify-content: center; }
         .empty { position: absolute; inset: 0 0 90px; display: flex; align-items: center; justify-content: center;
-          padding: 12px; text-align: center; font-size: clamp(16px, 4.5vw, 22px); font-weight: 600; pointer-events: none; }
+          flex-direction: column; gap: 10px; padding: 12px; text-align: center; font-size: clamp(16px, 4.5vw, 22px); font-weight: 600;
+          pointer-events: none; }
+        .empty ha-icon { --mdc-icon-size: 64px; opacity: .75; }
         .empty[hidden] { display: none; }
         .nav { position: absolute; inset: 0; pointer-events: none; }
         .nav button { position: absolute; top: 50%; transform: translateY(-50%); width: 60px; height: 60px;
@@ -303,6 +315,31 @@ class SimpleMediaVideoCard extends HTMLElement {
         .hide.always [data-a="prev"], .hide.always [data-a="next"] { opacity: .5; pointer-events: auto; }
         .empty:not([hidden]) ~ .nav { display: none; }
         [hidden] { display: none !important; }
+        /* Small card (3 or 6 columns, few rows): smaller buttons, one-line title, nothing overlaps */
+        @container (max-width: 480px) or (max-height: 270px) {
+          .info { padding: 6px 8px; font-size: 13px; }
+          .name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          .controls { padding: 4px 8px 6px; }
+          .bar { flex-wrap: nowrap; gap: 0; }
+          button, select { height: 32px; min-width: 32px; }
+          .bar button { --mdc-icon-size: 20px; flex: none; }
+          select { max-width: 96px; min-width: 0; font-size: 13px; }
+          .nav button { width: 44px; height: 44px; --mdc-icon-size: 28px; }
+          .nav [data-a="prev"] { left: 6px; }
+          .nav [data-a="next"] { right: 6px; }
+          .marks { top: 34px; right: 8px; gap: 4px; }
+          .mark { --mdc-icon-size: 18px; width: 26px; height: 26px; }
+          .empty { inset: 0 0 70px; }
+          .empty ha-icon { --mdc-icon-size: 44px; }
+        }
+        /* Very small card */
+        @container (max-width: 300px) or (max-height: 190px) {
+          .info { font-size: 12px; }
+          .bar button { min-width: 28px; height: 28px; --mdc-icon-size: 18px; }
+          select { height: 28px; max-width: 70px; font-size: 12px; }
+          .nav button { width: 36px; height: 36px; --mdc-icon-size: 24px; }
+          .mark { width: 22px; height: 22px; --mdc-icon-size: 15px; }
+        }
       </style>
       <ha-card><div class="box">
         <video playsinline preload="metadata"></video>
@@ -374,20 +411,22 @@ class SimpleMediaVideoCard extends HTMLElement {
     root.querySelectorAll('button').forEach((b) => { b.onclick = actions[b.dataset.a]; });
 
     // The buttons hide after a few seconds of playback, a touch brings them back
-    const show = () => {
-      this.box.classList.remove('hide');
+    const arm = () => {
       clearTimeout(this.hideTimer);
       if (!(this.config.controls_hide > 0)) return;
       this.hideTimer = setTimeout(() => {
         if (!this.video.paused && root.activeElement !== select) this.box.classList.add('hide');
       }, this.config.controls_hide * 1000);
     };
+    const show = () => { this.box.classList.remove('hide'); arm(); };
     this.box.onpointermove = show;
     this.box.onpointerdown = show;
     this.box.onfocusin = show;
 
-    this.video.onplay = () => { icon('pause', 'pause'); show(); };
-    this.video.onpause = () => { icon('pause', 'play'); this.box.classList.remove('hide'); };
+    // Only the user brings the buttons back: a new video (end of the previous one, Next, refresh)
+    // does not show them again if they were hidden
+    this.video.onplay = () => { icon('pause', 'pause'); if (!this.box.classList.contains('hide')) arm(); };
+    this.video.onpause = () => { icon('pause', 'play'); if (!this.video.ended) this.box.classList.remove('hide'); };
     this.video.onvolumechange = () => icon('sound', this.video.muted ? 'volume-off' : 'volume-high');
     this.video.onloadedmetadata = () => {
       // The card takes the video's aspect ratio, so there are no black bars
@@ -416,7 +455,6 @@ class SimpleMediaVideoCard extends HTMLElement {
 
   setRatio(r) {
     this.box.style.aspectRatio = String(r);
-    this.box.style.width = this.config.fit === 'height' ? `min(100%, calc((100vh - 90px) * ${r}))` : '';
   }
 
   labels() {
@@ -478,7 +516,11 @@ class SimpleMediaVideoCard extends HTMLElement {
     try {
       if (!this.config.folder || this.config.folder === RACINE) {
         this.nameEl.textContent = '';
-        this.emptyEl.textContent = tr('Choisissez un dossier média dans la configuration de la carte.');
+        const pic = document.createElement('ha-icon');
+        pic.setAttribute('icon', 'mdi:play-box-multiple');
+        const msg = document.createElement('div');
+        msg.textContent = tr('Choisissez un dossier média dans la configuration de la carte.');
+        this.emptyEl.replaceChildren(pic, msg);
         this.emptyEl.hidden = false;
         return;
       }
@@ -586,7 +628,8 @@ class SimpleMediaVideoCard extends HTMLElement {
       badge.className = 'mark';
       badge.title = tr(m);
       const icon = document.createElement('ha-icon');
-      icon.setAttribute('icon', `mdi:${ICONES[m] || 'tag'}`);
+      const own = (c.mark_icons || {})[IDENT[m] || m];
+      icon.setAttribute('icon', own ? mdi(own) : `mdi:${ICONES[m] || 'tag'}`);
       badge.append(icon);
       return badge;
     }));
@@ -640,7 +683,7 @@ const choix = (o) => Object.entries(o).map(([value, label]) => ({ value, label: 
 const nombre = (min, max) => ({ number: { min, max, mode: 'box' } });
 const champ = (name, label, selector) => ({ name, label: tr(label), selector });
 const bool = (name, label) => champ(name, label, { boolean: {} });
-const section = (title, schema) => ({ type: 'expandable', name: '', flatten: true, title: tr(title), schema });
+const section = (key, schema) => ({ key, title: tr(key), schema });
 
 class SimpleMediaVideoCardEditor extends HTMLElement {
   setConfig(config) {
@@ -783,21 +826,29 @@ class SimpleMediaVideoCardEditor extends HTMLElement {
       this.loadNode(RACINE);
     }
     if (dossier !== this.scanned) this.scanTags(dossier);
-    if (!this.form) {
-      this.form = document.createElement('ha-form');
-      this.form.computeLabel = (s) => s.label || s.title;
-      this.form.computeHelper = (s) => {
+    if (!this.secs) {
+      this.mkLabel = (s) => s.label || s.title;
+      this.mkHelper = (s) => {
         if (s.name !== 'date_format' || !this.sample) return undefined;
-        const d = lireDate(this.sample, this.form.data)?.date;
+        const d = lireDate(this.sample, this.lastData)?.date;
         const lu = d ? `${d.slice(6, 8)}/${d.slice(4, 6)}/${d.slice(0, 4)} ${d.slice(8, 10)}:${d.slice(10, 12)}`
           : tr('date non reconnue');
         return tr('Exemple « {t} » : {d}', { t: this.sample[1], d: lu });
       };
+      this.secs = {};
       this.sourceForm = document.createElement('ha-form');
-      this.sourceForm.computeLabel = (s) => s.label || s.title;
+      this.sourceForm.computeLabel = this.mkLabel;
       const enregistrer = (e) => {
         e.stopPropagation();
         const config = { ...e.detail.value };
+        // Own icons are edited as one field per mark ("mi:<mark>") and stored in mark_icons
+        const icons = { ...(this.config.mark_icons || {}) };
+        for (const k of this.shownIcons || []) {
+          if (config['mi:' + k]) { icons[k] = config['mi:' + k]; this.pending.delete(k); }
+          else if (k in icons) { delete icons[k]; this.pending.delete(k); } // cleared: back to the default icon
+        }
+        Object.keys(config).filter((k) => k.startsWith('mi:')).forEach((k) => delete config[k]);
+        config.mark_icons = icons;
         for (const [k, v] of Object.entries(DEFAUTS)) {
           if (k !== 'folder' && JSON.stringify(config[k]) === JSON.stringify(v)) delete config[k];
         }
@@ -805,13 +856,44 @@ class SimpleMediaVideoCardEditor extends HTMLElement {
         this.dispatchEvent(new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true }));
         this.render();
       };
-      this.form.addEventListener('value-changed', enregistrer);
+      this.enregistrer = enregistrer;
+      this.pending = new Set();
+      // Own icons: pick a mark, press Add, then choose its icon
+      this.iconPanel = document.createElement('ha-expansion-panel');
+      this.iconPanel.setAttribute('outlined', '');
+      this.iconPanel.expanded = false;
+      this.iconPanel.style.cssText = 'display: block;';
+      this.addForm = document.createElement('ha-form');
+      this.addForm.computeLabel = (s) => s.label;
+      this.addForm.addEventListener('value-changed', (e) => {
+        e.stopPropagation();
+        this.addChoice = e.detail.value.new_mark || '';
+        this.render();
+      });
+      this.addBtn = document.createElement('button');
+      this.addBtn.type = 'button';
+      this.addBtn.style.cssText = 'min-height: 36px; padding: 0 16px; border: 0; border-radius: 8px; font: inherit; font-weight: 500; ' +
+        'background: var(--primary-color); color: var(--text-primary-color); margin: 0 0 12px;';
+      this.addBtn.onclick = () => {
+        if (!this.addChoice) return;
+        this.pending.add(this.addChoice);
+        this.addChoice = '';
+        this.render();
+      };
+      this.iconsForm = document.createElement('ha-form');
+      this.iconsForm.computeLabel = (s) => s.label;
+      this.iconsForm.computeHelper = () => tr('Vide = icône par défaut. Videz le champ pour retirer la marque de la liste.');
+      this.iconsForm.addEventListener('value-changed', enregistrer);
+      this.iconBody = document.createElement('div');
+      this.iconBody.style.cssText = 'padding: 0 12px 12px;';
+      this.iconBody.append(this.addForm, this.addBtn, this.iconsForm);
+      this.iconPanel.appendChild(this.iconBody);
       this.sourceForm.addEventListener('value-changed', enregistrer);
       // Source section: folder tree, then the other source fields
       this.sourcePanel = document.createElement('ha-expansion-panel');
       this.sourcePanel.setAttribute('outlined', '');
-      this.sourcePanel.expanded = true;
-      this.sourcePanel.style.cssText = 'display: block; margin-bottom: 8px;';
+      this.sourcePanel.expanded = false;
+      this.sourcePanel.style.cssText = 'display: block;';
       // Folder picker: a tree with unfoldable folders
       this.pickBox = document.createElement('div');
       this.pickBox.style.cssText = 'margin: 0 0 16px;';
@@ -827,16 +909,40 @@ class SimpleMediaVideoCardEditor extends HTMLElement {
       this.sourceBody.style.cssText = 'padding: 0 12px 12px;';
       this.sourceBody.append(this.pickBox, this.sourceForm);
       this.sourcePanel.appendChild(this.sourceBody);
-      this.append(this.sourcePanel, this.form);
+      // Same gap between all the sections
+      this.style.cssText = 'display: flex; flex-direction: column; gap: 12px;';
     }
     this.sourcePanel.header = tr('Source');
     this.treeTitle.textContent = tr('Parcourir les dossiers');
     this.chosenEl.textContent = tr('Dossier choisi : {d}', { d: data.folder || '—' });
     const sig = `${this.treeVer}|${dossier}|${LANGUE}`;
     if (sig !== this.treeSig) { this.treeSig = sig; this.drawTree(dossier); }
-    this.form.hass = this._hass;
     data.tag_mode = modeMarque(data);
-    this.form.data = data;
+    // Marks that can be detected, with their default icon
+    const possibles = data.tag_mode === 'none' ? [] : [
+      ...(data.tag_mode !== 'manual' ? MARQUES.filter(([, , id]) => !(data.marks_off || []).includes(id))
+        .map(([nom, , id]) => [id, tr(nom), ICONES[nom]]) : []),
+      ...(data.tags || []).map((t) => [t, t, 'tag']),
+    ];
+    const infos = (k) => possibles.find(([id]) => id === k) || [k, k, ICONES[Object.keys(IDENT).find((n) => IDENT[n] === k)] || 'tag'];
+    const actifs = data.show_mark_icon && data.tag_mode !== 'none'
+      ? [...new Set([...Object.keys(data.mark_icons || {}), ...this.pending])] : [];
+    this.shownIcons = actifs;
+    for (const k of actifs) data['mi:' + k] = (data.mark_icons || {})[k] || '';
+    this.iconPanel.style.display = data.show_mark_icon && data.tag_mode !== 'none' ? 'block' : 'none';
+    this.iconPanel.header = tr('Icônes de détection');
+    const libres = possibles.filter(([k]) => !actifs.includes(k));
+    this.addForm.hass = this._hass;
+    this.addForm.data = { new_mark: this.addChoice || '' };
+    this.addForm.schema = [champ('new_mark', 'Personnaliser l’icône de…', liste(libres.map(([k, nom, def]) => ({ value: k, label: nom }))))];
+    this.addBtn.textContent = tr('Ajouter');
+    this.addBtn.disabled = !this.addChoice;
+    this.addBtn.style.opacity = this.addChoice ? '1' : '.5';
+    this.iconsForm.hass = this._hass;
+    this.iconsForm.data = data;
+    this.iconsForm.schema = actifs.map((k) => { const [, nom, def] = infos(k); return champ('mi:' + k, `${nom} (mdi:${def})`, { icon: {} }); });
+    this.iconsForm.style.display = actifs.length ? '' : 'none';
+    this.lastData = data;
     this.sourceForm.hass = this._hass;
     this.sourceForm.data = data;
     this.sourceForm.schema = [
@@ -846,7 +952,7 @@ class SimpleMediaVideoCardEditor extends HTMLElement {
       champ('depth', 'Niveaux de sous-dossiers (1 = aucun)', nombre(1, 6)),
       champ('max_items', 'Nombre maximal de vidéos', nombre(1, 1000)),
     ];
-    this.form.schema = [
+    const secA = [
       section('Marquage', [
         champ('tag_mode', 'Mode', liste(choix({ auto: 'Automatique', manual: 'Manuel', none: 'Aucun marquage' }))),
         champ('tag_source', 'Chercher dans', liste(choix({ both: 'Fichiers et dossiers',
@@ -863,6 +969,8 @@ class SimpleMediaVideoCardEditor extends HTMLElement {
         champ('filter', 'Filtre au démarrage', liste(choix({ all: 'Toutes', tag: 'Marquées', no_tag: 'Sans marque' }))),
         bool('tag_first', 'Marquées d’abord'),
       ]),
+    ];
+    const secB = [
       section('Date dans le nom', [
         champ('date_format', 'Format (YYYY MM DD HH mm ss)', liste(
           [{ value: 'auto', label: tr('Détection automatique') }, ...FORMATS.map((f) => ({ value: f, label: f }))],
@@ -874,8 +982,6 @@ class SimpleMediaVideoCardEditor extends HTMLElement {
         bool('show_title', 'Afficher le titre'), champ('title', 'Titre', { text: {} }),
         bool('show_date', 'Afficher la date'), bool('show_time', 'Afficher l’heure'),
         bool('show_filename', 'Afficher le nom du fichier'), bool('show_count', 'Afficher le compteur'),
-        champ('fit', 'Adapter la vidéo', liste(choix({ width: 'À la largeur de la carte',
-          height: 'À la hauteur de l’écran' }))),
       ]),
       section('Boutons', [
         champ('controls_hide', 'Effacer après X secondes (0 = toujours affichés)', nombre(0, 60)),
@@ -892,6 +998,32 @@ class SimpleMediaVideoCardEditor extends HTMLElement {
         champ('refresh', 'Actualisation en secondes (0 = jamais)', nombre(0, 3600)),
       ]),
     ];
+    // One folding panel per section, all built the same way
+    const monter = (liste) => liste.map((sec) => {
+      let e = this.secs[sec.key];
+      if (!e) {
+        const panel = document.createElement('ha-expansion-panel');
+        panel.setAttribute('outlined', '');
+        panel.expanded = false;
+        panel.style.display = 'block';
+        const body = document.createElement('div');
+        body.style.cssText = 'padding: 0 12px 12px;';
+        const form = document.createElement('ha-form');
+        form.computeLabel = this.mkLabel;
+        form.computeHelper = this.mkHelper;
+        form.addEventListener('value-changed', this.enregistrer);
+        body.appendChild(form);
+        panel.appendChild(body);
+        e = this.secs[sec.key] = { panel, form };
+      }
+      e.panel.header = sec.title;
+      e.form.hass = this._hass;
+      e.form.data = data;
+      e.form.schema = sec.schema;
+      return e.panel;
+    });
+    const ordre = [this.sourcePanel, ...monter(secA), this.iconPanel, ...monter(secB)];
+    if (this.children.length !== ordre.length || ordre.some((n, i) => this.children[i] !== n)) this.replaceChildren(...ordre);
   }
 }
 customElements.define('simple-media-video-card-editor', SimpleMediaVideoCardEditor);
@@ -902,6 +1034,7 @@ window.customCards.push({
   type: 'simple-media-video-card',
   name: 'Simple Media Video Card',
   description: 'Plays the videos of a media folder in a loop',
+  preview: true,
 });
 
 // Former name, so that existing dashboards keep working

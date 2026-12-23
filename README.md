@@ -53,12 +53,11 @@ entities:
   - sensor.my_last_video
 controls_hide: 0
 ```
-Buttons always visible on a tablet, video fitted to the screen height:
+Buttons always visible on a tablet:
 ```yaml
 type: custom:simple-media-video-card
 folder: media-source://media_source/local/cameras
 controls_hide: 0
-fit: height
 ```
 
 ### Options
@@ -86,19 +85,23 @@ fit: height
 | `tag_first` | `false` | Two-level sort: marked videos first, then by date |
 | `date_format` | `auto` | Tokens `YYYY YY MM DD HH mm ss`, for example `YYYY-MM-DD_HH-mm-ss` |
 | `date_regex` | built in | Advanced: regular expression with groups year, month, day, hour, minute, second |
-| `fit` | `width` | `width` (card width) or `height` (whole video fits the screen) |
 | `controls_hide` | `3` | Seconds before the buttons hide, `0` keeps them visible |
 | `nav_always` | `false` | Keep Previous and Next visible, semi-transparent |
 | `buttons` | all | `prev, pause, next, sound, filter, tag, loop, reload, full` |
 | `show_title`, `show_date`, `show_time`, `show_count` | `true` | Header content |
 | `show_filename` | `false` | Show the media title |
 | `show_mark_icon` | `true` | Show the icon of the detected type under the counter |
+| `mark_icons` | `{}` | Your own icon per mark, as `mark: icon`. Automatic marks use their id (`prey`, `person`, `vehicle`, `bicycle`, `animal`, `cat`, `dog`, `package`, `visitor`, `face`), manual marks use their word. Example below the table. |
 | `show_refresh` | `true` | Show a small spinning icon next to the counter while the list refreshes |
 
 ## Dates
 By default the date is detected in the file name or title, for example `2026-12-02_06-37-12`, `20261202_063712`, `02-12-2026 06:37:12` or `12/02/26 06:37:12`. A date such as `02/12/2026` is read month first: choose a format like `DD/MM/YYYY HH:mm:ss` if the day comes first. In the editor, an example taken from your folder shows how the date is understood.
 
 ## Marking and filters
+
+![Card with a detection icon and the filter list](images/card-filter.png)
+*The card in a dashboard: the detection icon at the top right and the filter list at the bottom.*
+
 **Marks** let you filter videos and sort the marked ones first. The `tag_mode` option has three values:
 
 - `auto`: the words below are searched, plus your own `tags`.
@@ -124,9 +127,22 @@ With `tag_mode: auto`, these whole words are searched in file names, titles and 
 
 The icon of each detected type is shown in the top right corner, under the counter, one per mark (turn it off with `show_mark_icon: false`). A video marked with your own words shows a generic tag icon.
 
+To use your own icons (any [Material Design icon](https://pictogrammers.com/library/mdi/)), set `mark_icons` or use the **Detection icons** section of the editor (pick a mark in the list, press **Add**, then choose its icon; clear the icon to go back to the default one):
+
+```yaml
+mark_icons:
+  person: mdi:run
+  cat: mdi:cat
+  zorro: mdi:robot   # a manual mark (a word of `tags`)
+```
+
 Each mark found gets its own entry in the filter list, followed by **Unmarked**. The list only offers marks that exist in the loaded videos. In the editor, **Marking → Words to mark** suggests the words found in your file names and subfolders.
 
 Every subfolder below the selected folder (for example `7 Days` or `November`) also becomes a filter entry, unless `tag_source` is `file` or `tag_mode` is `none`. Folder entries do not affect the two-level sort.
+
+## Layout
+
+In a *Sections* view, use the **Layout** tab of the card to choose the number of columns (6 to 12) and rows (3 or more). With rows left on automatic, the card follows the video ratio; with a number of rows, the video fills the card.
 
 ## Limitations
 - Videos only, in a format your browser can play (MP4 H.264 is the safest).

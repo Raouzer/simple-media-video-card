@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.0 (2026-12-23)
+
+### Added
+- `mark_icons` option: choose your own icon for each mark, automatic (prey, person…) or manual (any word of `tags`). Without a choice, the default icon is used. In the editor, the **Detection icons** section lets you pick a mark in a list and press **Add** to choose its icon; marks you do not add keep the default icon.
+- Sections view: the card can be resized with the columns (6 to 12) and rows (3 or more) selector of the layout. With a number of rows chosen, the video fills the card (black bars if the ratio differs); with automatic rows, the height still follows the video.
+- Small cards (6 columns, or few rows): smaller buttons, one-line title and a single row of controls, so nothing overlaps. Cards of normal size (9 or 12 columns) keep the same layout as before.
+- Preview in the dashboard card picker (*By card*): without a folder, the card shows a placeholder with an icon and the instruction to choose a folder.
+
+### Changed
+- Editor: all the sections are folded by default (Source included) and spaced the same way.
+
+### Fixed
+- The buttons no longer come back by themselves each time a new video starts: once hidden, they only reappear on a mouse move or a touch. Previous and Next kept visible with `nav_always` are not affected.
+
+### Removed
+- The `fit` option (card width / screen height). The card height is now set with the rows selector of the Sections layout; a `fit` left in a configuration is ignored.
+
 ## 1.1.0 (2026-12-20)
 
 ### Changed
