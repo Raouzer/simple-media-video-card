@@ -1,4 +1,4 @@
-/* simple-media-video-card v1.2.1 : plays the videos of a Media folder in a loop */
+/* simple-media-video-card v1.2.2 : plays the videos of a Media folder in a loop */
 
 // Translations (key = French text). English is used for other languages.
 const TEXTES = {
@@ -254,6 +254,10 @@ class SimpleMediaVideoCard extends HTMLElement {
     clearInterval(this.timer);
     if (this.config?.refresh > 0) {
       this.timer = setInterval(() => this.load(), this.config.refresh * 1000);
+    }
+    // Coming back to the page: the browser paused the video when the card left the page, resume it
+    if (this.config?.autoplay && this.video && this.list?.length && this.video.paused) {
+      this.video.play().catch(() => { /* blocked by the browser: the Play button stays available */ });
     }
   }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.2 (2026-12-29)
+
+### Fixed
+- Coming back to a dashboard page, the video is playing again when `autoplay` is on (the browser pauses it when the card leaves the page). If the browser blocks it, the Play button is still there.
+
 ## 1.2.1 (2026-12-29)
 
 ### Changed
