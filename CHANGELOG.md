@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1 (2026-12-29)
+
+### Changed
+- README: the HACS installation now has a button that opens the card directly in HACS, and no longer requires adding a custom repository.
+
+### Fixed
+- A file name containing a bare `%` (for example `100% zoom.mp4`) no longer makes the whole folder unreadable: when the name cannot be URL-decoded, the raw name is used. Thanks to @frenck for spotting it.
+
 ## 1.2.0 (2026-12-23)
 
 ### Added

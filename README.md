@@ -19,9 +19,12 @@ A Home Assistant dashboard card that plays the videos of any **Media** folder as
 ## Installation
 
 ### With HACS
-1. In HACS, open the menu (⋮) and choose **Custom repositories**.
-2. Add the URL of this repository with the category **Dashboard**.
-3. Search for **Simple Media Video Card**, download it, then reload the browser.
+[![Open your Home Assistant instance and open this repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Raouzer&repository=simple-media-video-card&category=plugin)
+
+1. Click the button above, or open HACS and search for **Simple Media Video Card**.
+2. Click **Download**, then reload the browser.
+
+If the card is not found in the HACS search, add this repository by hand: in HACS, open the menu (⋮), choose **Custom repositories**, add the URL of this repository with the category **Dashboard**, then follow the steps above.
 
 ### Manually
 1. Copy `simple-media-video-card.js` to `/config/www/`.
