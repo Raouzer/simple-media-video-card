@@ -1,4 +1,4 @@
-/* simple-media-video-card v1.2.0 : plays the videos of a Media folder in a loop */
+/* simple-media-video-card v1.2.1 : plays the videos of a Media folder in a loop */
 
 // Translations (key = French text). English is used for other languages.
 const TEXTES = {
@@ -181,6 +181,11 @@ const ignore = (titre, c) => (c.skip_folders || []).some((m) => titre.toLowerCas
 // Icon of each automatic mark; any other (manual) mark gets a generic tag
 const ICONES = { '🐭 Proie': 'rodent', Personne: 'account', Véhicule: 'car', Vélo: 'bicycle', Animal: 'paw',
   Chat: 'cat', Chien: 'dog', Colis: 'package-variant-closed', Visiteur: 'doorbell', Visage: 'face-recognition' };
+// File name from a media id; local ids are not always URL encoded ("100% zoom.mp4"), so keep the raw name if decoding fails
+const nomFichier = (id) => {
+  const brut = String(id).split('/').pop();
+  try { return decodeURIComponent(brut); } catch (e) { return brut; }
+};
 const IDENT = Object.fromEntries(MARQUES.map(([nom, , ident]) => [nom, ident]));
 const mdi = (i) => (String(i).includes(':') ? String(i) : `mdi:${i}`);
 const BOUCLES = { list: 'Boucle : liste', one: 'Boucle : vidéo', off: 'Boucle : non' };
@@ -486,7 +491,7 @@ class SimpleMediaVideoCard extends HTMLElement {
 
   parse({ item, dirs, subs }) {
     const id = item.media_content_id;
-    const file = decodeURIComponent(id.split('/').pop());
+    const file = nomFichier(id);
     const d = lireDate([file, item.title], this.config);
     const src = this.config.tag_source;
     let text = [...(src !== 'folder' ? [file, item.title] : []), ...(src !== 'file' ? dirs : [])].join(' ');
@@ -797,7 +802,7 @@ class SimpleMediaVideoCardEditor extends HTMLElement {
           if (depth > 1) await walk(c.media_content_id, depth - 1);
           continue;
         }
-        const file = decodeURIComponent(c.media_content_id.split('/').pop());
+        const file = nomFichier(c.media_content_id);
         this.sample = this.sample || [file, c.title];
         const words = file.replace(/\.\w{2,4}$/, '').replace(new RegExp(c0.date_regex), '').split(/[_\-. ]+/)
           .filter((w) => w.length > 1 && !/^\d+$/.test(w));
